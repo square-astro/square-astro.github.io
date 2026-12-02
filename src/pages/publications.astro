@@ -11,6 +11,13 @@ import { formatAuthors, formatPublicationVenue, parseBibTeX } from '../lib/bibte
 const publications = parseBibTeX(bibSource, publicationOverrides);
 const groupAuthorNames = members.flatMap((member) => member.publicationNames);
 const years = [...new Set(publications.map((publication) => publication.year))];
+const selectedCount = publications.filter((publication) => publication.selected).length;
+let nextSelectedNumber = selectedCount;
+const numberedPublications = publications.map((publication, index) => ({
+  ...publication,
+  allNumber: String(publications.length - index).padStart(2, '0'),
+  selectedNumber: publication.selected ? String(nextSelectedNumber--).padStart(2, '0') : undefined,
+}));
 ---
 
 <SiteLayout title="Publications — SQuARE" description="Publications authored by SQuARE members, including the PI’s work before the group was established.">
@@ -29,7 +36,7 @@ const years = [...new Set(publications.map((publication) => publication.year))];
       </label>
       <div class="filter-buttons" aria-label="Filter publications">
         <button class="filter-button is-active" type="button" data-filter="all">All <span>{publications.length}</span></button>
-        <button class="filter-button" type="button" data-filter="selected">Selected <span>{publications.filter((publication) => publication.selected).length}</span></button>
+        <button class="filter-button" type="button" data-filter="selected">Selected <span>{selectedCount}</span></button>
       </div>
     </section>
     <section class="publication-archive section-pad" aria-live="polite">
@@ -37,13 +44,17 @@ const years = [...new Set(publications.map((publication) => publication.year))];
         <div class="publication-year" data-year={year}>
           <h2>{year}</h2>
           <div class="publication-list">
-            {publications.filter((publication) => publication.year === year).map((publication, index) => (
+            {numberedPublications.filter((publication) => publication.year === year).map((publication) => (
               <article
                 class="publication-row"
                 data-selected={publication.selected ? 'true' : 'false'}
                 data-search={`${publication.title} ${publication.authors.join(' ')} ${publication.journal} ${publication.year}`.toLowerCase()}
               >
-                <span class="publication-index">{String(index + 1).padStart(2, '0')}</span>
+                <span
+                  class="publication-index"
+                  data-all-number={publication.allNumber}
+                  data-selected-number={publication.selectedNumber}
+                >{publication.allNumber}</span>
                 <div>
                   <h3>
                     {publication.adsurl ? (
@@ -78,6 +89,7 @@ const years = [...new Set(publications.map((publication) => publication.year))];
     const input = document.querySelector<HTMLInputElement>('#publication-search');
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('.filter-button')];
     const rows = [...document.querySelectorAll<HTMLElement>('.publication-row')];
+    const numbers = [...document.querySelectorAll<HTMLElement>('.publication-archive .publication-index')];
     const years = [...document.querySelectorAll<HTMLElement>('.publication-year')];
     const empty = document.querySelector<HTMLElement>('.publication-empty');
     let filter = 'all';
@@ -101,6 +113,10 @@ const years = [...new Set(publications.map((publication) => publication.year))];
     buttons.forEach((button) => button.addEventListener('click', () => {
       filter = button.dataset.filter ?? 'all';
       buttons.forEach((item) => item.classList.toggle('is-active', item === button));
+      numbers.forEach((element) => {
+        const number = filter === 'selected' ? element.dataset.selectedNumber : element.dataset.allNumber;
+        if (number) element.textContent = number;
+      });
       update();
     }));
   </script>
